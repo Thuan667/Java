@@ -1,0 +1,260 @@
+import { useEffect, useState } from "react";
+import "../../Layouts/css/Delivery.css"
+import { CiDeliveryTruck } from "react-icons/ci";
+import { Link } from "react-router-dom";
+import { Button, Form, Modal } from "react-bootstrap";
+import Swal from 'sweetalert2';
+import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import { jwtDecode } from 'jwt-decode';
+import numeral from "numeral";
+
+
+
+const TabAllDelivery = (props) => {
+    const { show, products, handleClose, handleShow } = props
+    const [abateuserid, setAbateuserid] = useState([]);
+
+    const formatCurrency = (value) => {
+        return numeral(value).format('0,0') + ' ₫';
+    };
+
+
+    const handleDanhgia = () => {
+        handleClose();
+        Swal.fire({
+            icon: 'success',
+            title: 'Cảm ơn bạn đã đánh giá!',
+            confirmButtonText: 'OK'
+        });
+        //return 0;
+
+    }
+
+    const [error, setError] = useState(null);
+
+    const getAbateByUserId = async (userId) => {
+        try {
+            // Lấy token từ localStorage
+            const token = localStorage.getItem('token');
+
+            // Gửi yêu cầu GET với token trong header
+            const response = await axios.get(`http://localhost:8080/api/abate/getAbateUserId/${userId}`, {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            });
+
+            const abateByUserId = response.data;
+            setAbateuserid(abateByUserId);
+        } catch (error) {
+            console.error("Lỗi khi gọi abate by user_id", error);
+            setError("Không thể tải dữ liệu đơn hàng."); // Cập nhật lỗi nếu có
+        }
+    };
+
+    useEffect(() => {
+        const token = localStorage.getItem('token');
+    
+        if (token) {
+            try {
+                const decodedToken = jwtDecode(token);
+                console.log("Token đã giải mã:", decodedToken);
+                const userId = decodedToken.user_Id;
+    
+                if (userId) {
+                    getAbateByUserId(userId);
+                } else {
+                    console.error("Không tìm thấy userId trong token");
+                }
+            } catch (error) {
+                console.error("Lỗi khi giải mã token:", error);
+            }
+        } else {
+            console.error("Không tìm thấy token");
+        }
+    }, []);
+    
+    
+    const cancelAbate = async (id) => {
+        const isConfirm = await Swal.fire({
+            title: "Bạn có chắc không?",
+            text: "Bạn sẽ không thể hoàn nguyên điều này!",
+            icon: "warning", // Chỉnh sửa icon "Cảnh báo" thành "warning"
+            showCancelButton: true,
+            confirmButtonColor: "#3085d6",
+            cancelButtonColor: "#d33",
+            confirmButtonText: "Có, hủy nó!",
+        });
+    
+        if (!isConfirm.isConfirmed) {
+            return;
+        }
+    
+        try {
+            const response = await axios.put(`http://localhost:8080/api/abate/${id}/cancel`);
+    
+            // Cập nhật danh sách đơn hàng, loại bỏ đơn hàng đã bị hủy
+            setAbateuserid((prevAbates) =>
+                prevAbates.filter((aba) => aba.id !== id) // Lọc ra đơn hàng không có ID của đơn hàng vừa bị hủy
+            );
+    
+            // Hiển thị thông báo thành công
+            Swal.fire({
+                icon: "success",
+                title: "Đã hủy!",
+                text: "Đơn hàng đã được hủy thành công.",
+            });
+    
+        } catch (error) {
+            console.log("Lỗi khi sửa abate_status", error);
+            Swal.fire({
+                icon: "error",
+                title: "Lỗi",
+                text: "Không thể hủy đơn hàng.",
+            });
+        }
+    };
+    
+    return (
+        <>
+            <div className="font-sans mb-3">
+                <div className="bg-gray-100 mt-3">
+                    <input type="text" placeholder="Bạn có thể tìm kiếm theo tên Shop, ID đơn hàng hoặc Tên Sản phẩm" className="w-full p-2 border border-gray-300 rounded form-control" />
+                </div>
+                <div>
+                    {abateuserid.length > 0 ? (
+                        abateuserid.map((item, index) => {
+                            // Giải chuỗi products
+                            const products = JSON.parse(item.products); // Giải chuỗi JSON để chuyển đổi thành mảng
+
+                            return (
+                                <div className="bg-white p-4 mt-2" key={`index-${index}`}>
+                                    <div className="d-flex justify-content-between d-inline">
+                                        <div className="d-flex flex-row d-block">
+                                            {/* <p>{item.id}</p> */}
+                                            <div>
+                                                <p style={{ color: "red", fontWeight: "bold", fontSize: "18px" }}>
+                                                    Đơn hàng thứ {index + 1}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="">
+                                            <CiDeliveryTruck className="text-success" />
+                                            <span className="ml-1 me-2 border-right text-success">Giao hàng nhanh |</span>
+                                            <span className="text-red-500 font-bold text-danger"><b>Tiết kiệm</b></span>
+                                        </div>
+                                    </div>
+                                    <hr />
+                                    {products.map((product, productIndex) => (
+                                        <div className="d-flex flex-row align-items-center" key={`product-${productIndex}`}>
+                                            <Link to="/##">
+                                                {/* <img src={product.photo} style={{ width: "80px", height: "80px" }} alt={product.name} /> */}
+                                                <img
+                                                  src={product.photo ? `/img/${product.photo}` : require('../../assets/img/hotdeal.png')} 
+                                                   alt={product.name}
+                                                    style={{ width: '70px', height: '70px', marginRight: '10px' }}
+                                                />
+                                            </Link>
+                                            <div className="align-content-center ms-3">
+                                                <div className=""><b>{product.name}</b></div>
+                                                <span className="text-secondary">Phân loại hàng: {item.category}</span> {/* Nếu bạn có category */}
+                                                <div className="">Số lượng: {product.quantity}</div>
+                                                <div className="">giá: {formatCurrency(product.price)}</div>
+                                                <span className="text-success">Trả hàng miễn phí 15 ngày</span>
+                                            </div>
+                                        </div>
+                                    ))}
+                                    <hr />
+                                    <div className="d-flex flex-row-reverse mb-5">
+                                        <span>Thành tiền: <b className="thanh-tien">{formatCurrency(item.totalMoney)}</b></span>
+                                    </div>
+                                    <div className="d-flex justify-content-between align-items-center">
+                                        <div className="danh-gia">
+                                            Đánh giá sản phẩm trước <span className="text-danger">15-10-2024</span>
+                                            <br />
+                                            <span className="text-danger">Đánh giá ngay và nhận 200 Xu</span>
+                                        </div>
+                                        <div className="btn-action">
+                                            {/* <button className="btnHuyDon me-2 " >Hủy đơn hàng</button> */}
+                                            {
+                                                parseInt(item.abate_status) === 2 ? (
+                                                    <div>Đã hủy</div>
+                                                ) : (
+                                                    <button className="btnHuyDon me-2" onClick={() => cancelAbate(item.id)}>Hủy đơn hàng</button>
+                                                )
+                                                }
+
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })
+                    ) : (
+                        <div className="no-products">
+                            <div className="bg-img"></div>
+                        </div>
+                    )}
+                </div>
+
+
+            </div>
+
+
+
+
+            <Modal show={show} size="lg" onHide={handleClose}>
+                <Modal.Header closeButton>
+                    <Modal.Title>Đánh giá sản phẩm</Modal.Title>
+                </Modal.Header>
+                <div className="d-flex flex-row align-items-center container">
+                    <Link to="/##"><img src="https://down-vn.img.susercontent.com/file/da017171936fb9d52f1df8f2ea5e39ad_tn" style={{ width: "80px", height: "80px" }} /></Link>
+                    <div className="align-content-center ms-3">
+                        <div className=""><b>Mắt kính giả cận thời trang nam nữ gọng kính mắt chữ V hàn quốc đẹp</b></div>
+                        <span className="text-secondary">Phân loại hàng: AH129 - Trong đen</span>
+
+                    </div>
+                </div>
+                <Modal.Body>
+                    <Form>
+                        <Form.Group className="mb-3" >
+                            <Form.Label>Màu sắc:</Form.Label>
+                            <Form.Control
+                                type="text"
+                                placeholder="để lại đánh giá."
+                                autoFocus
+                            />
+                        </Form.Group>
+                        <Form.Group className="mb-3" >
+                            <Form.Label>Chất liệu:</Form.Label>
+                            <Form.Control
+                                type="text"
+                                placeholder="để lại đánh giá."
+                                autoFocus
+                            />
+                        </Form.Group>
+                        <Form.Group
+                            className="mb-3"
+                            controlId="exampleForm.ControlTextarea1"
+                        >
+                            <Form.Label>Đúng với mô tả</Form.Label>
+                            <Form.Control as="textarea" rows={3} placeholder="Hãy chia sẻ những điều bạn thích về sản phẩm này" />
+                        </Form.Group>
+                    </Form>
+                </Modal.Body>
+                <Modal.Footer>
+                    <Button variant="secondary" onClick={handleClose} >
+                        Trở lại
+                    </Button>
+                    <Button variant="primary" onClick={handleDanhgia} >
+                        Đánh giá
+                    </Button>
+                </Modal.Footer>
+            </Modal >
+
+        </>
+
+    )
+}
+
+export default TabAllDelivery;

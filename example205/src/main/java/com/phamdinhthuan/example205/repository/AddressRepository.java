@@ -1,0 +1,16 @@
+package com.phamdinhthuan.example205.repository;
+
+
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.phamdinhthuan.example205.Entity.Address;
+
+public interface AddressRepository extends JpaRepository<Address, Integer> {
+      List<Address> findByUserId(Integer userId); // Lấy tất cả địa chỉ theo userId
+
+
+
+}
+
